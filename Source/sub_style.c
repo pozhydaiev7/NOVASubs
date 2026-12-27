@@ -40,6 +40,7 @@ SUB_USER_STYLE* sub_style_create(void) {
     style->font_scale    = 1.0f;
     style->font_family   = strdup(SUB_DEFAULT_FONT_FAMILY);
     style->is_bold       = 0;
+    style->is_italic     = 0;
     style->text_color    = argb_to_libass(0xFFFFFFFF); // Solid White
 
     style->bg_mode       = 0;                          // Default: Floating Text
@@ -54,6 +55,7 @@ SUB_USER_STYLE* sub_style_create(void) {
     style->padding       = 2;
 
     style->margin_bottom = 0;
+    style->position_mode = 0;
     style->override_mode = 1;                          // Default: Force Custom
     style->serial        = 1;
 
@@ -125,6 +127,17 @@ void sub_style_set_margin_bottom(SUB_USER_STYLE *style, int margin) {
     pthread_mutex_unlock(&style->lock);
 }
 
+void sub_style_set_position_mode(SUB_USER_STYLE *style, int mode) {
+    if (!style) return;
+    if (mode < 0 || mode > 2) mode = 0;
+    pthread_mutex_lock(&style->lock);
+    if (style->position_mode != mode) {
+        style->position_mode = mode;
+        style->serial++;
+    }
+    pthread_mutex_unlock(&style->lock);
+}
+
 // --- TYPOGRAPHY SETTERS ---
 
 void sub_style_set_font_size(SUB_USER_STYLE *style, float pt) {
@@ -168,6 +181,16 @@ void sub_style_set_bold(SUB_USER_STYLE *style, int bold) {
     pthread_mutex_lock(&style->lock);
     if (style->is_bold != bold) {
         style->is_bold = bold;
+        style->serial++;
+    }
+    pthread_mutex_unlock(&style->lock);
+}
+
+void sub_style_set_italic(SUB_USER_STYLE *style, int italic) {
+    if (!style) return;
+    pthread_mutex_lock(&style->lock);
+    if (style->is_italic != italic) {
+        style->is_italic = italic;
         style->serial++;
     }
     pthread_mutex_unlock(&style->lock);

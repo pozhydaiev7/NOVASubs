@@ -56,6 +56,7 @@ typedef struct SUB_USER_STYLE {
     float    font_scale;
     char    *font_family;
     int      is_bold;
+    int      is_italic;
     uint32_t text_color;
 
     int      bg_mode;       // 0 = Disabled, 1 = Per-Line Box, 2 = Unified Block
@@ -71,6 +72,7 @@ typedef struct SUB_USER_STYLE {
                             // outline/shadow because libass reuses Outline/Shadow for it
 
     int      margin_bottom; // Vertical Offset (evades Android UI)
+    int      position_mode; // 0 = Bottom of screen, 1 = Top of video, 2 = Top of screen
     int      override_mode; // 0 = Embedded, 1 = Force Custom, 2 = Scale Only
 
     int      serial;        // Incremented on any style change to trigger cache invalidation
@@ -94,12 +96,14 @@ void sub_style_snapshot(const SUB_USER_STYLE *style, SUB_USER_STYLE *out);
 // --- MASTER & GEOMETRY SETTERS ---
 void sub_style_set_override_mode(SUB_USER_STYLE *style, int mode);
 void sub_style_set_margin_bottom(SUB_USER_STYLE *style, int margin);
+void sub_style_set_position_mode(SUB_USER_STYLE *style, int mode);
 
 // --- TYPOGRAPHY SETTERS ---
 void sub_style_set_font_size(SUB_USER_STYLE *style, float pt);
 void sub_style_set_font_scale(SUB_USER_STYLE *style, float scale);
 void sub_style_set_font_family(SUB_USER_STYLE *style, const char *family);
 void sub_style_set_bold(SUB_USER_STYLE *style, int bold);
+void sub_style_set_italic(SUB_USER_STYLE *style, int italic);
 void sub_style_set_text_color(SUB_USER_STYLE *style, uint32_t argb);
 
 // --- INTERDEPENDENT BACKGROUNDS, OUTLINES & SHADOWS ---

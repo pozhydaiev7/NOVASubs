@@ -30,6 +30,8 @@ typedef struct {
     double FontSize;
     char *FontName;
     int Bold;
+    int Italic;
+    int Alignment;
     uint32_t PrimaryColour;
     uint32_t OutlineColour;
     uint32_t BackColour;
@@ -77,6 +79,7 @@ typedef struct {
     ASS_Style_Backup *backups;
     int               num_backups;
     uint32_t          last_serial;
+    int               last_use_margins;
     // Set when the track's styles/PlayRes/SBAS were replaced underneath the cached baseline
     // (a full script arriving via feed()). Forces the next sync_styles() to rebuild backups
     // and re-apply the user's settings even though the style serial did not move.
@@ -443,6 +446,8 @@ static int sync_styles(SSA_BACKEND *ctx) {
             ctx->backups[i].FontSize = s->FontSize;
             ctx->backups[i].FontName = s->FontName ? strdup(s->FontName) : NULL;
             ctx->backups[i].Bold = s->Bold;
+            ctx->backups[i].Italic = s->Italic;
+            ctx->backups[i].Alignment = s->Alignment;
             ctx->backups[i].PrimaryColour = s->PrimaryColour;
             ctx->backups[i].OutlineColour = s->OutlineColour;
             ctx->backups[i].BackColour = s->BackColour;
@@ -471,6 +476,8 @@ static int sync_styles(SSA_BACKEND *ctx) {
             if (s->FontName) free(s->FontName);
             s->FontName = ctx->backups[i].FontName ? strdup(ctx->backups[i].FontName) : NULL;
             s->Bold = ctx->backups[i].Bold;
+            s->Italic = ctx->backups[i].Italic;
+            s->Alignment = ctx->backups[i].Alignment;
             s->PrimaryColour = ctx->backups[i].PrimaryColour;
             s->OutlineColour = ctx->backups[i].OutlineColour;
             s->BackColour = ctx->backups[i].BackColour;
@@ -570,6 +577,7 @@ static int sync_styles(SSA_BACKEND *ctx) {
                 }
 
                 style->Bold = u.is_bold ? -1 : 0;
+                style->Italic = u.is_italic ? -1 : 0;
                 style->PrimaryColour = u.text_color;
 
                 if (u.bg_mode == 1) {
@@ -602,30 +610,47 @@ static int sync_styles(SSA_BACKEND *ctx) {
                     style->Outline = u.outline_width * font_res_scale;
                     style->Shadow = u.shadow_width * font_res_scale;
                 }
-                // Apply custom vertical offset only to bottom-aligned subtitles (numpad layout 1, 2, 3).
-                // MarginV is measured from the top for top-aligned styles (7/8/9) — applying it
-                // unconditionally pushed those styles' text down from the top instead of up from
-                // the bottom, which is what the vertical-offset slider visually looked like.
-                    if (style->Alignment >= 1 && style->Alignment <= 3) {
-                        // libass maps PlayResY onto the VIDEO BOX (frame minus margins), not
-                        // the whole canvas, so the UI's physical-pixel offset must be converted
-                        // with the box height. Dividing by canvas_h here was only correct while
-                        // frame size == canvas == video.
-                        if (ctx->content_h > 0 && ctx->track->PlayResY > 0) {
-                            float scale_ratio = (float)ctx->track->PlayResY / (float)ctx->content_h;
-                            // Round, don't truncate: MarginV is an integer in PlayRes units, and on
-                            // low-PlayRes scripts (384x288 -> 3.75 px/unit at 1080p) truncation made
-                            // the first few slider steps map to 0 and then jump a whole unit.
-                            style->MarginV = (int)lroundf(u.margin_bottom * scale_ratio);
-                            DBG serprintf("SUB_SURFACE: Margin translation: UI sent %d physical px -> libass mapped to %d logical px (Scale: %f, PlayResY: %d, VideoBoxH: %d)\n",
-                                 u.margin_bottom, style->MarginV, scale_ratio, ctx->track->PlayResY, ctx->content_h);
-                        } else {
-                            // Fallback just in case
-                            style->MarginV = u.margin_bottom;
-                        }
-                    }
+            }
+        }
+    }
 
-
+    // Subtitle position mode: 0 = Bottom of screen (default), 1 = Top of video, 2 = Top of screen.
+    // The vertical offset is the distance from that edge. It is applied to bottom-aligned styles only
+    // at the bottom, and to all of them (moved to the top first) in the two other modes.
+    {
+        int desired_use_margins = (u.position_mode == 1) ? 0 : 1;
+        if (ctx->last_use_margins != desired_use_margins) {
+            ass_set_use_margins(ctx->renderer, desired_use_margins);
+            ctx->last_use_margins = desired_use_margins;
+        }
+        int avail_h = desired_use_margins ? ctx->canvas_h : ctx->content_h;
+        if (avail_h <= 0) avail_h = ctx->content_h > 0 ? ctx->content_h : ctx->canvas_h;
+        for (int i = 0; i < ctx->track->n_styles; i++) {
+            ASS_Style *style = &ctx->track->styles[i];
+            int apply_pos = force_all || (u.position_mode != 0);
+            if (!apply_pos) continue;
+            if (u.position_mode == 1 || u.position_mode == 2) {
+                // libass does not keep the script's numpad value: Alignment is VALIGN_* | HALIGN_*
+                style->Alignment = VALIGN_TOP | (style->Alignment & 3);
+            }
+            int is_bottom = (style->Alignment & (VALIGN_TOP | VALIGN_CENTER)) == VALIGN_SUB;
+            int is_top = (style->Alignment & (VALIGN_TOP | VALIGN_CENTER)) == VALIGN_TOP;
+            if ((u.position_mode == 0 && is_bottom) || ((u.position_mode == 1 || u.position_mode == 2) && is_top)) {
+                int margin_px = u.margin_bottom;
+                if (margin_px < 0) margin_px = 0;
+                // Clamp so text stays inside screen bounds.
+                int reserve_px = 0;
+                if (ctx->content_h > 0 && ctx->track->PlayResY > 0) {
+                    reserve_px = (int)lroundf((float)style->FontSize * 1.25f * (float)ctx->content_h / (float)ctx->track->PlayResY);
+                }
+                int max_px = (avail_h > reserve_px) ? (avail_h - reserve_px) : 0;
+                if (max_px > 0 && margin_px > max_px) margin_px = max_px;
+                if (ctx->content_h > 0 && ctx->track->PlayResY > 0) {
+                    float scale_ratio = (float)ctx->track->PlayResY / (float)ctx->content_h;
+                    style->MarginV = (int)lroundf(margin_px * scale_ratio);
+                } else {
+                    style->MarginV = margin_px;
+                }
             }
         }
     }
@@ -686,6 +711,7 @@ static void ssa_apply_geometry(SSA_BACKEND *ctx) {
                   g.frame_w, g.frame_h, g.margin_t, g.margin_b, g.margin_l, g.margin_r,
                   g.storage_w, g.storage_h, g.content_w, g.content_h);
     ssa_geom_apply(ctx->renderer, &g);
+    if (ctx->last_use_margins == 0) ass_set_use_margins(ctx->renderer, 0);
 
     int short_side = ssa_geom_short_side(ctx->canvas_w, ctx->canvas_h);
 
@@ -720,6 +746,7 @@ static int ssa_open(SUB_FORMAT_BACKEND *be, const SUB_FORMAT_OPEN_PARAMS *params
     SSA_BACKEND *ctx = calloc(1, sizeof(SSA_BACKEND));
     if (!ctx) return -1;
     ctx->sched_next_rst = -1;
+    ctx->last_use_margins = -1;
     pthread_mutex_init(&ctx->lock, NULL);
 
     ctx->canvas_w = params->video_w;
@@ -857,6 +884,23 @@ static int ssa_open(SUB_FORMAT_BACKEND *be, const SUB_FORMAT_OPEN_PARAMS *params
     return 0;
 }
 
+// Lines that follow each other without a pause can overlap by a few ms once the container's and the
+// clock's roundings are applied. libass then takes them for simultaneous ones and puts the second
+// line next to the first, where it stays until it ends. Cut the earlier one short instead.
+#define TOUCHING_LINES_MS 100
+static void trim_touching_lines(ASS_Track *track) {
+    if (track->n_events < 2) return;
+    ASS_Event *added = &track->events[track->n_events - 1];
+    for (int i = 0; i < track->n_events - 1; i++) {
+        ASS_Event *other = &track->events[i];
+        ASS_Event *first  = other->Start <= added->Start ? other : added;
+        ASS_Event *second = first == other ? added : other;
+        long long overlap = first->Start + first->Duration - second->Start;
+        if (second->Start > first->Start && overlap > 0 && overlap <= TOUCHING_LINES_MS)
+            first->Duration -= overlap;
+    }
+}
+
 static int ssa_feed(SUB_FORMAT_BACKEND *be, const uint8_t *data, int size, int64_t pts_ms, int64_t duration_ms) {
     SSA_BACKEND *ctx = (SSA_BACKEND *)be->priv;
 
@@ -904,6 +948,7 @@ static int ssa_feed(SUB_FORMAT_BACKEND *be, const uint8_t *data, int size, int64
         // Plain text chunk from SRT/VTT wrapper — wrap as an ASS event.
         int64_t final_dur = duration_ms > 0 ? duration_ms : 0;
         ass_process_chunk(ctx->track, (char *)payload, payload_size, pts_ms, final_dur);
+        trim_touching_lines(ctx->track);
     }
     pthread_mutex_unlock(&ctx->lock);
     return 0;

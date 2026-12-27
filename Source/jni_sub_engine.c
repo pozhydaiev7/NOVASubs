@@ -308,6 +308,20 @@ JNIEXPORT void JNICALL Java_com_archos_mediacenter_video_player_SubtitleEngine_n
     sub_engine_force_wake(eng);
 }
 
+JNIEXPORT void JNICALL Java_com_archos_mediacenter_video_player_SubtitleEngine_nativeSetItalic(JNIEnv *env, jobject thiz, jlong handle, jboolean italic) {
+    SUB_ENGINE *eng = get_engine(handle);
+    if (!eng) return;
+    sub_style_set_italic(sub_engine_get_style(eng), italic);
+    sub_engine_force_wake(eng);
+}
+
+JNIEXPORT void JNICALL Java_com_archos_mediacenter_video_player_SubtitleEngine_nativeSetPositionMode(JNIEnv *env, jobject thiz, jlong handle, jint mode) {
+    SUB_ENGINE *eng = get_engine(handle);
+    if (!eng) return;
+    sub_style_set_position_mode(sub_engine_get_style(eng), mode);
+    sub_engine_force_wake(eng);
+}
+
 JNIEXPORT void JNICALL Java_com_archos_mediacenter_video_player_SubtitleEngine_nativeSetTextColor(JNIEnv *env, jobject thiz, jlong handle, jint color) {
     SUB_ENGINE *eng = get_engine(handle);
     if (!eng) return;
