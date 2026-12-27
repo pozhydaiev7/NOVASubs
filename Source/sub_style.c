@@ -41,6 +41,7 @@ SUB_USER_STYLE* sub_style_create(void) {
     style->font_family   = strdup(SUB_DEFAULT_FONT_FAMILY);
     style->is_bold       = 0;
     style->is_italic     = 0;
+    style->line_spacing  = 100;
     style->text_color    = argb_to_libass(0xFFFFFFFF); // Solid White
 
     style->bg_mode       = 0;                          // Default: Floating Text
@@ -191,6 +192,18 @@ void sub_style_set_italic(SUB_USER_STYLE *style, int italic) {
     pthread_mutex_lock(&style->lock);
     if (style->is_italic != italic) {
         style->is_italic = italic;
+        style->serial++;
+    }
+    pthread_mutex_unlock(&style->lock);
+}
+
+void sub_style_set_line_spacing(SUB_USER_STYLE *style, int percent) {
+    if (!style) return;
+    if (percent < 50) percent = 50;
+    if (percent > 200) percent = 200;
+    pthread_mutex_lock(&style->lock);
+    if (style->line_spacing != percent) {
+        style->line_spacing = percent;
         style->serial++;
     }
     pthread_mutex_unlock(&style->lock);

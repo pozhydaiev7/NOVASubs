@@ -508,6 +508,13 @@ static int sync_styles(SSA_BACKEND *ctx) {
     ass_set_font_scale(ctx->renderer,
         (!force_all && u.override_mode == 2 && u.font_scale > 0) ? (double)u.font_scale : 1.0);
 
+    // libass adds this many output pixels between the lines of a cue. A line is as high as the font
+    // size (55 = 55px on a 720px short side), so the percentage is taken of that. The file's own
+    // style keeps its own spacing.
+    ass_set_line_spacing(ctx->renderer, force_all
+        ? (u.line_spacing - 100) / 100.0 * u.font_size * ssa_geom_short_side(ctx->canvas_w, ctx->canvas_h) / 720.0
+        : 0.0);
+
     if (force_all) {
         // The forced outline/shadow/box-padding values below come from the UI in PlayRes
         // units (see font_res_scale), so they need to scale with the video box the same way

@@ -315,6 +315,13 @@ JNIEXPORT void JNICALL Java_com_archos_mediacenter_video_player_SubtitleEngine_n
     sub_engine_force_wake(eng);
 }
 
+JNIEXPORT void JNICALL Java_com_archos_mediacenter_video_player_SubtitleEngine_nativeSetLineSpacing(JNIEnv *env, jobject thiz, jlong handle, jint percent) {
+    SUB_ENGINE *eng = get_engine(handle);
+    if (!eng) return;
+    sub_style_set_line_spacing(sub_engine_get_style(eng), percent);
+    sub_engine_force_wake(eng);
+}
+
 JNIEXPORT void JNICALL Java_com_archos_mediacenter_video_player_SubtitleEngine_nativeSetPositionMode(JNIEnv *env, jobject thiz, jlong handle, jint mode) {
     SUB_ENGINE *eng = get_engine(handle);
     if (!eng) return;

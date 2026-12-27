@@ -57,6 +57,7 @@ typedef struct SUB_USER_STYLE {
     char    *font_family;
     int      is_bold;
     int      is_italic;
+    int      line_spacing;  // Distance between the lines of a cue, percent of the font's own (100)
     uint32_t text_color;
 
     int      bg_mode;       // 0 = Disabled, 1 = Per-Line Box, 2 = Unified Block
@@ -104,6 +105,7 @@ void sub_style_set_font_scale(SUB_USER_STYLE *style, float scale);
 void sub_style_set_font_family(SUB_USER_STYLE *style, const char *family);
 void sub_style_set_bold(SUB_USER_STYLE *style, int bold);
 void sub_style_set_italic(SUB_USER_STYLE *style, int italic);
+void sub_style_set_line_spacing(SUB_USER_STYLE *style, int percent);
 void sub_style_set_text_color(SUB_USER_STYLE *style, uint32_t argb);
 
 // --- INTERDEPENDENT BACKGROUNDS, OUTLINES & SHADOWS ---
