@@ -6,6 +6,24 @@ language with subtitles. It installs next to the original as `org.courville.nova
 
 [По-русски ниже](#по-русски)
 
+## Why this fork
+
+NOVA is a player built around a library: it scans the videos, finds titles and posters online and offers them by genre
+and year. That is good for a collection of films. It is in the way when all you want is to open the folder with the
+series on the USB drive and go on with the next episode.
+
+This fork is for that second case:
+
+- **Files first.** The main screen has the favorite folders, the storages and the settings, nothing else.
+- **Few presses.** Everything is reachable with the arrows, OK and Back of a simple remote. The application opens in the
+  last folder, on the right episode, and one press plays it.
+- **Subtitles as they are needed for watching in the original language.** The full track is chosen instead of the signs,
+  the text can go to the top of the screen, and its look is changed while watching.
+
+The player itself, with its hardware decoding, audio formats and network access, is that of NOVA.
+
+## Where the code is
+
 The code is in three repositories, all on the branch `v6.6`:
 
 | Repository | What is in it |
@@ -71,6 +89,11 @@ access to all files: without it Android hides `.srt` and `.ass` files on a USB d
 Форк [NOVA Video Player](https://github.com/nova-video-player/aos-AVP) 6.6 для просмотра скачанных сериалов и фильмов с
 USB-диска или из домашней сети на приставке Android TV: с одного пульта, в оригинале и с субтитрами. Ставится рядом с
 обычной Nova.
+
+**Зачем он сделан.** Nova построена вокруг медиатеки: сканирует видео, ищет в интернете названия и постеры, раскладывает
+по жанрам и годам. Это удобно для коллекции фильмов, но мешает, когда нужно просто открыть папку с сериалом на диске и
+включить следующую серию. Здесь на первом месте файлы, как можно меньше нажатий на пульте и субтитры, удобные для
+просмотра в оригинале. Сам плеер (аппаратное декодирование, форматы звука, работа с сетью) остался от Nova.
 
 **Добавлено:** позиция субтитров (низ экрана, верх видео, верх экрана); шрифт, размер, цвет, контур, тень и фон прямо
 во время просмотра; автовыбор полных субтитров или только надписей; избранные папки; возврат в последнюю папку с
